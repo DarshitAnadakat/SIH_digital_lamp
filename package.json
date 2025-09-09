@@ -1,0 +1,20 @@
+{
+  "name": "lamp-lighting-remote-control",
+  "version": "1.0.0",
+  "description": "Cross-device lamp lighting system with Firebase real-time sync",
+  "main": "index.html",
+  "scripts": {
+    "dev": "python3 -m http.server 3000",
+    "build": "echo 'No build step required'",
+    "start": "python3 -m http.server 3000"
+  },
+  "keywords": [
+    "lamp",
+    "lighting",
+    "remote",
+    "firebase",
+    "real-time"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

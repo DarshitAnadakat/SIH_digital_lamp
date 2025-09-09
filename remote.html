@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Lamp Remote</title>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html, body{height:100%}
+  body{
+    margin:0; font-family: system-ui, Segoe UI, Roboto, Arial;
+    background:#0b1322; color:#e5e7eb; display:grid; place-items:center;
+  }
+  #wrap{ display:grid; gap:16px; place-items:center; padding:16px }
+  #btn{
+    width:min(560px, 92vw); height:min(560px, 92vw);
+    border:none; border-radius:24px; cursor:pointer; touch-action:manipulation;
+    background: radial-gradient(120% 120% at 50% 20%, #1b2a48, #0f1a33 60%);
+    color:#fff; font-size:clamp(22px, 6vw, 40px); font-weight:800; letter-spacing:.3px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.06);
+    display:grid; place-items:center; transition: transform .06s ease;
+  }
+  #btn:active{ transform: scale(.98) }
+  #btn:disabled{ 
+    opacity: 0.5; 
+    cursor: not-allowed;
+    transform: none !important;
+  }
+  #sub{ opacity:.8; font-size:14px; text-align: center; max-width: 300px; }
+  #actions{ display:flex; gap:10px; }
+  #reset{
+    border:none; border-radius:10px; padding:10px 14px; cursor:pointer;
+    background:#374151; color:#fff; font-weight:600;
+    transition: background .2s ease;
+  }
+  #reset:hover{ background:#4b5563; }
+  #reset:disabled{ 
+    opacity: 0.5; 
+    cursor: not-allowed;
+    background:#374151;
+  }
+  #status{
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .status-item{
+    margin: 4px 0;
+  }
+  .connection-indicator{
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 8px;
+  }
+  .connected{ background: #10b981; }
+  .disconnected{ background: #ef4444; }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <button id="btn" disabled>CONNECTING...</button>
+    <div id="actions">
+      <button id="reset" disabled>Reset</button>
+    </div>
+    <div id="status">
+      <div class="status-item">
+        <span class="connection-indicator disconnected" id="connectionIndicator"></span>
+        <span id="connectionText">Connecting to Firebase...</span>
+      </div>
+      <div class="status-item" id="lampStatus">Total: - | Lit: -</div>
+    </div>
+    <div id="sub">Open the main display on your laptop/projector. This remote works across different devices!</div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+  import { getDatabase, ref, onValue, set } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+
+  const btn = document.getElementById('btn');
+  const resetBtn = document.getElementById('reset');
+  const connectionIndicator = document.getElementById('connectionIndicator');
+  const connectionText = document.getElementById('connectionText');
+  const lampStatus = document.getElementById('lampStatus');
+  
+  let lampControlRef;
+  let statusRef;
+  let isConnected = false;
+
+  // Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyBX5H4F58GpycnJ9NL0Lh5G1GtJqUQcxHA",
+    authDomain: "sih-1-21d8e.firebaseapp.com",
+    databaseURL: "https://sih-1-21d8e-default-rtdb.firebaseio.com",
+    projectId: "sih-1-21d8e",
+    storageBucket: "sih-1-21d8e.firebasestorage.app",
+    messagingSenderId: "258104072100",
+    appId: "1:258104072100:web:ee810ec34cca884df05331",
+    measurementId: "G-WNDVTW4JG4"
+  };
+
+  try {
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const database = getDatabase(app);
+    
+    lampControlRef = ref(database, 'lampControl');
+    statusRef = ref(database, 'lampStatus');
+    
+    // Listen for lamp status updates
+    onValue(statusRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        lampStatus.textContent = `Total: ${data.total || 0} | Lit: ${data.current || 0}`;
+      }
+    });
+
+    // Test connection
+    set(ref(database, 'connectionTest'), {
+      timestamp: Date.now(),
+      source: 'remote'
+    }).then(() => {
+      isConnected = true;
+      connectionIndicator.className = 'connection-indicator connected';
+      connectionText.textContent = 'Connected to Firebase';
+      btn.disabled = false;
+      btn.textContent = 'LIGHT NEXT';
+      resetBtn.disabled = false;
+    }).catch((error) => {
+      console.error('Firebase connection failed:', error);
+      connectionText.textContent = 'Connection failed';
+    });
+
+  } catch (error) {
+    console.error('Firebase initialization failed:', error);
+    connectionText.textContent = 'Initialization failed';
+  }
+
+  function haptic(){ 
+    try{ 
+      if (navigator.vibrate) navigator.vibrate(15); 
+    } catch(e) {} 
+  }
+
+  function sendCommand(command) {
+    if (!isConnected || !lampControlRef) {
+      alert('Not connected to Firebase. Please refresh and try again.');
+      return;
+    }
+
+    set(lampControlRef, {
+      command: command,
+      timestamp: Date.now(),
+      source: 'remote'
+    }).catch((error) => {
+      console.error('Failed to send command:', error);
+      alert('Failed to send command. Please try again.');
+    });
+  }
+
+  btn.addEventListener('click', () => {
+    if (!isConnected) return;
+    sendCommand('next');
+    haptic();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (!isConnected) return;
+    sendCommand('reset');
+    haptic();
+  });
+
+  // Keyboard controls
+  window.addEventListener('keydown', e => {
+    if (!isConnected) return;
+    
+    if (e.code === 'Space') { 
+      e.preventDefault(); 
+      sendCommand('next'); 
+      haptic(); 
+    }
+    if (e.key.toLowerCase() === 'r') { 
+      sendCommand('reset'); 
+      haptic(); 
+    }
+  });
+
+  // PWA-like features for mobile
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('data:text/javascript,').catch(() => {});
+  }
+</script>
+</body>
+</html>
